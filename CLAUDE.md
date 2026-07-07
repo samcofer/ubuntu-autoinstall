@@ -1,0 +1,108 @@
+# CLAUDE.md — ubuntu-autoinstall (agent orientation)
+
+You are looking at the repo that remasters the stock **Ubuntu 22.04 Live Server** ISO into an
+**unattended NoCloud autoinstall** ISO. Its single job: produce a host that is **Ansible-ready on first
+boot** (fixed LAN IP, `ansible` sudo account with an authorized key, self-contained Python/Ansible venv).
+It then hands off to the `ansible_config` repo. This is a fork of Jim Angel's autoinstall pattern.
+
+Read `README.md` in this repo for the operator-facing procedure. This file is for you.
+
+## Relation to the other repos / the live homelab
+
+- **This repo** builds the OS and gets to "ansible-ready." It does **not** set the final hostname or install
+  any role software.
+- **`ansible_config`** (runs from `control-node`, `/home/ansible/ansible_config`) takes over: the `hostname`
+  playbook renames `ubuntu-host-<hex>` → `control-node`/`k8s-control`/`k8s-worker1/2`/`slurm-submit`, then
+  role playbooks install k3s / slurm / Posit / etc.
+- **`homelab-k8s`** is the GitOps source for what eventually runs on the k3s nodes; unrelated to provisioning.
+- The entire running fleet (Ubuntu 22.04.5 LTS, kernel 5.15.0-181) was built by this pattern. Live evidence
+  confirms it (see "Live-verified state").
+
+## File inventory
+
+| File | What it is |
+|---|---|
+| `grub.cfg` | Remastered GRUB menu. First entry forces `autoinstall quiet` and sets the **remote** datasource |
+| `user-data` | Bare-metal autoinstall (`#cloud-config` → `autoinstall:` v1). The real config |
+| `meta-data` | Empty (0 bytes) — required by NoCloud, identity comes from ISO volume label |
+| `esxi/user-data` | VMware variant — **stale**, see below |
+| `esxi/meta-data` | Empty (0 bytes) |
+| `python.sh` | First-boot: install `/opt/python/3.11.3`, seed `ansible` venv |
+| `ip_config.sh` | First-boot: claim first free IP in 10.10.10.61–69, rewrite netplan |
+
+## The one thing you must internalize: the datasource is REMOTE
+
+`grub.cfg` uses `ds=nocloud;s=https://raw.githubusercontent.com/samcofer/ubuntu-autoinstall/main/`.
+subiquity/cloud-init fetch `user-data` + `meta-data` **from the `main` branch on raw GitHub at install time**,
+and the first-boot `runcmd` `curl`s `ip_config.sh` and `python.sh` from raw GitHub too.
+
+Therefore: **editing `main` changes the behavior of every future install**, including installs from ISOs
+already burned — there is no pinning. The `user-data`/`meta-data` baked into the ISO by the remaster are just
+a fallback. Also: **installs need internet + DNS + GitHub reachability at boot** or they fail.
+
+## The two real bugs
+
+1. **`python.sh` here-doc expansion.** The venv-seed block uses an **unquoted** `cat <<EOT >>`, so `$(whoami)`
+   and `~` expand at build time (running as root) instead of per-login. The emitted `/etc/profile.d/python.sh`
+   bakes in `root`/`/root`, so the `ansible` venv auto-create is unreliable — it exists on `control-node`
+   (created out-of-band) but is **absent on `k8s-control`**. Fix: `<<'EOT'` to defer expansion.
+2. **Duplicate `GRUB_CMDLINE_LINUX`.** The console-rotate runcmd *appends* a second `GRUB_CMDLINE_LINUX=` line
+   to `/etc/default/grub` rather than editing the existing one. Live grub shows it twice; only the second
+   takes effect. Cosmetic but sloppy.
+
+## Other hazards / drift
+
+- **`ip_config.sh` is racy.** Ping-based "first free IP in .61–.69" — two hosts booting at once can both grab
+  `.61`, and it depends on ICMP being answered. Nothing pins hostname↔IP (Ansible inventory does that).
+- **Stale ESXi variant.** `esxi/user-data` still has DNS `10.10.10.23` (that host is currently DOWN), a
+  hardcoded `ens160` NIC, no `python.sh`, no `gh`. A VM built from it would have no Python/venv and dead DNS.
+  Treat as legacy; sync it with the bare-metal file before use.
+- **Stale `/etc/issue`.** Hardcoded "Ubuntu 22.04 LTS" with the temporary `.71` IP baked in at install time.
+- **DNS mismatch on existing nodes.** HEAD (`9f89cad`, 2025-05-09) changed autoinstall DNS `.23 → .62/.63`,
+  but every live node was installed before that commit — their netplan still lists `10.10.10.23`. The
+  `.62/.63` change has never been exercised in a real rebuild.
+
+## Secrets (existence only — never print values)
+
+- **SHA-512 password hash** for `samcofer` in `user-data` and `esxi/user-data` — committed to a PUBLIC repo,
+  crackable offline, treat as compromised.
+- Two RSA **public** keys: `samcofer@github/88401982` (identity user) and `samcofer@Sam-WorkLaptop` (the
+  `ansible` NOPASSWD-sudo account). The **private** counterpart of the ansible key lives on `control-node` at
+  `~/.ssh/ansible` — crown jewel. Public keys are non-secret but identify the operator.
+- `python.sh` / `ip_config.sh` contain no secrets.
+- Security posture is bad by design: hashed pw in public repo, `allow-pw: true`, NOPASSWD sudo, unpinned
+  `curl | bash` from raw GitHub. See README's SECURITY WARNING.
+
+## Ubuntu 26.04 (or 24.04) change-list
+
+| Item | Where | 22.04 value | Change |
+|---|---|---|---|
+| Python `.deb` URL | `python.sh` | `cdn.rstudio.com/python/ubuntu-2204/.../python-3.11.3_1_amd64.deb` | Repoint to `ubuntu-2604` build + newer Python; verify Posit publishes it |
+| `/etc/issue` banner | `user-data` late-cmd | hardcoded "Ubuntu 22.04 LTS" | Update string, or derive from `lsb_release` |
+| `grub.cfg` menu | `grub.cfg` | 22.04 subiquity menu | Regenerate from the new ISO's `/boot/grub/grub.cfg`; casper paths persist, memtest/menu differ |
+| ISO name / boot images | README xorriso | `ubuntu-22.04.3-live-server`, `eltorito_img1_bios.img` | New ISO name; verify El Torito image names; add UEFI boot image for UEFI targets |
+| autoinstall schema | `user-data` | `version: 1` | Still accepted, but validate against the new subiquity; consider a real `storage:` block instead of the LVM-grow late-command hack |
+| `gh` package | `user-data` packages | universe | Confirm availability; consider official gh apt repo |
+| NIC name (esxi) | `esxi/user-data` | `ens160` | Re-verify predictable names under new VMware tools |
+| kernel package | `user-data` | `linux-generic` | Fine; consider HWE for newer hardware |
+
+While refreshing, also fix the two real bugs (here-doc `<<'EOT'`, duplicate `GRUB_CMDLINE_LINUX`), the racy IP
+picker, and the stale ESXi variant.
+
+## Conventions
+
+- Plain GitHub markdown in this repo (no Obsidian wikilinks — the vault lives elsewhere).
+- Don't print secret values. State that a secret exists and where it lives.
+- Every fact should trace to the code or verified live state. The homelab uses `10.10.10.0/24`, default route
+  `.1`, AdGuard DNS `.62/.63`, and the node fleet occupies `.61–.65`.
+
+## Live-verified state (evidence the pattern works)
+
+`ssh ansible@{control-node,k8s-control}`, Ubuntu 22.04.5 LTS:
+
+- `control-node`: hostname renamed by Ansible (not `ubuntu-host-*`); `ansible` in group 27 (sudo);
+  `samcofer` uid 1000; `/opt/python/3.11.3` present; `~ansible/.venv` present (ansible-core 2.15.5);
+  netplan only `01-custom-config.yaml` (ip_config.sh ran, chose `.61`); `/etc/issue` still shows `.71` (stale);
+  `GRUB_CMDLINE_LINUX` appears twice (append bug).
+- `k8s-control`: same **except `~ansible/.venv` is ABSENT** — the python.sh venv hook did not fire
+  (here-doc bug).
