@@ -7,6 +7,13 @@ It then hands off to the `ansible_config` repo. This is a fork of Jim Angel's au
 
 Read `README.md` in this repo for the operator-facing procedure. This file is for you.
 
+**Two seeds (2026-12-08).** The repo root is the **22.04** seed, and it is **frozen**: burned ISOs point at
+`main/`, and it's the rollback path, so don't edit it for 26.04. **26.04** lives in `2604/` (see
+`2604/README.md`). Its `build-iso.sh` pins the GRUB datasource to a 40-hex commit SHA. The first-boot IP script is
+embedded in `2604/user-data` (keep it byte-identical to `2604/ip_config.sh`; run `2604/check-embedded.sh`), with a
+MAC → hostname/IP table instead of ping-picking, no `python.sh`, `storage: sizing-policy: all`, and BIOS+EFI boot
+via `xorriso -boot_image any replay`. The sections below describe the 22.04 seed unless they say otherwise.
+
 ## Relation to the other repos / the live homelab
 
 - **This repo** builds the OS and gets to "ansible-ready." It does **not** set the final hostname or install
@@ -29,6 +36,7 @@ Read `README.md` in this repo for the operator-facing procedure. This file is fo
 | `esxi/meta-data` | Empty (0 bytes) |
 | `python.sh` | First-boot: install `/opt/python/3.11.3`, seed `ansible` venv |
 | `ip_config.sh` | First-boot: claim first free IP in 10.10.10.61–69, rewrite netplan |
+| `2604/` | Ubuntu 26.04 seed: `user-data` (embeds `ip_config.sh`), `meta-data`, `ip_config.sh`, `check-embedded.sh`, `build-iso.sh`, `README.md` |
 
 ## The one thing you must internalize: the datasource is REMOTE
 
