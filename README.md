@@ -12,6 +12,11 @@ walkthrough (both credited below). It produced the entire running homelab fleet
 - Article reference: https://www.jimangel.io/posts/automate-ubuntu-22-04-lts-bare-metal/#solution-deep-dive
 - GitHub: https://github.com/samcofer/ubuntu-autoinstall
 
+> **Two seeds.** The repo root (`user-data`, `meta-data`, `grub.cfg`, `ip_config.sh`, `python.sh`, `esxi/`) is
+> the **Ubuntu 22.04** seed. It is **frozen**: every ISO already burned points its GRUB at `main/`, and it's the
+> 22.04 rollback path. **Ubuntu 26.04** work lives in [`2604/`](2604/README.md), which is pinned per ISO to a
+> commit SHA and has no runtime `curl`. The rest of this README describes the 22.04 seed.
+
 ---
 
 ## What this does, end to end
