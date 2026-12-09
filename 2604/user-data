@@ -172,9 +172,11 @@ autoinstall:
 
           if [ -n "$NAME" ]; then
             hostnamectl set-hostname "$NAME"
-            sed -i "s/^127\.0\.1\.1[[:space:]].*/127.0.1.1 $NAME/" /etc/hosts
           fi
           CUR=$(hostname)
+          # 127.0.1.1 carries the installer identity name (sillyserver); point it at the real hostname for every
+          # host. Before 2026-12-08 only known MACs got this, so fallback hosts kept "127.0.1.1 sillyserver".
+          sed -i "s/^127\.0\.1\.1[[:space:]].*/127.0.1.1 $CUR/" /etc/hosts
           # Same line format as ansible_config playbooks/hostname.yml, so that play stays idempotent.
           sed -i "/^${MYIP//./\\.}[[:space:]]/d" /etc/hosts
           echo "$MYIP $CUR $CUR.$SEARCH" >> /etc/hosts
