@@ -1,0 +1,71 @@
+#cloud-config
+# REFERENCE ONLY. The 26.04 seed never fetches this file (grub.cfg points at 2604/user-data at a pinned SHA).
+#
+# Host-neutral copy of the autoinstall-user-data that subiquity saved after an interactive Ubuntu Server
+# 26.04.1 install on a Wi-Fi-only laptop with eMMC storage (2026-07-27; see ../USB-STICK.md). Identifying values
+# are replaced with <placeholders>; the storage layout, apt, kernel and SSH settings are as saved.
+# Use it as a starting point for an unattended install of a similar box. Never commit real values:
+#   password: openssl passwd -6   (a SHA-512 crypt hash, not the password)
+#   Wi-Fi:   subiquity leaves the PSK out of the saved file (it saved `wifis: {}`), so add it at build time only.
+autoinstall:
+  version: 1
+  apt:
+    disable_components: []
+    fallback: offline-install
+    geoip: true
+    mirror-selection:
+      primary:
+      - country-mirror
+      - arches: [amd64, arm64, i386]
+        uri: http://archive.ubuntu.com/ubuntu/
+      - arches: [armhf, powerpc, ppc64el, riscv64, s390x]
+        uri: http://ports.ubuntu.com/ubuntu-ports
+    preserve_sources_list: false
+    security:
+    - arches: [amd64, arm64, i386]
+      uri: http://security.ubuntu.com/ubuntu/
+    - arches: [armhf, powerpc, ppc64el, riscv64, s390x]
+      uri: http://ports.ubuntu.com/ubuntu-ports
+  codecs:
+    install: false
+  drivers:
+    install: false
+  identity:
+    hostname: <hostname>
+    username: <user>
+    realname: <user>
+    password: "<openssl passwd -6 output>"
+  kernel:
+    package: linux-generic
+  keyboard:
+    layout: us
+    toggle: null
+    variant: ''
+  locale: en_US.UTF-8
+  network:
+    version: 2
+    wifis:
+      <wifi-interface>:               # e.g. wlp1s0 (iwlwifi); the live session needed wpasupplicant for this
+        dhcp4: true
+        access-points:
+          "<ssid>":
+            password: "<psk>"
+  oem:
+    install: auto
+  source:
+    id: ubuntu-server
+    search_drivers: false
+  ssh:
+    install-server: true
+    allow-pw: true                    # as saved: no authorized-keys were imported, password SSH only
+    authorized-keys: []
+  storage:                            # as saved, minus the eMMC serial: GPT, 1.05 GiB ESP + ext4 /, no LVM, no swap
+    config:
+    - {id: disk-mmcblk0, type: disk, ptable: gpt, path: /dev/mmcblk0, wipe: superblock-recursive, preserve: false, name: '', grub_device: false}
+    - {id: partition-0, type: partition, device: disk-mmcblk0, number: 1, size: 1127219200, offset: 1048576, flag: boot, wipe: superblock, preserve: false, grub_device: true}
+    - {id: partition-1, type: partition, device: disk-mmcblk0, number: 2, size: 30139219968, offset: 1128267776, wipe: superblock, preserve: false, grub_device: false}
+    - {id: format-0, type: format, volume: partition-0, fstype: fat32, preserve: false}
+    - {id: format-1, type: format, volume: partition-1, fstype: ext4, preserve: false}
+    - {id: mount-1, type: mount, device: format-1, path: /}
+    - {id: mount-0, type: mount, device: format-0, path: /boot/efi}
+  updates: security

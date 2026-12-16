@@ -20,6 +20,9 @@ the scripts pass `bash -n` and shellcheck. Nothing has been built or installed f
 | `ip_config.sh` | First-boot network identity. **Embedded** in `user-data` (`write_files` → `/root/ip_config.sh`); this copy is the reviewable source |
 | `check-embedded.sh` | Fails unless the embedded copy is byte-identical to `ip_config.sh`. Run it after every edit |
 | `build-iso.sh` | Builds the ISO, pinned to one commit SHA |
+| `USB-STICK.md` | Writing an install stick from Windows, what a live boot leaves on a stick, and the stick re-imaged on 2026-12-16 |
+| `write-usb-windows.ps1` | Elevated PowerShell 7: raw-write an ISO to one verified USB disk (optional full backup first), read-back sha256 check |
+| `examples/emmc-wifi-laptop.user-data` | Reference only, never fetched: host-neutral autoinstall for an eMMC, Wi-Fi-only laptop, from a saved interactive install |
 
 ## What differs from the 22.04 seed, and why
 
@@ -88,6 +91,9 @@ off one (`cidata`).
    history timestamps, console tweaks, `apt upgrade`, and a reboot.
 5. The host is reachable as `ansible@<ip>` with NOPASSWD sudo. `ansible_config` takes over (accept the new host
    key first: `ssh-keygen -R <ip>`).
+
+Writing the stick from Windows, what a live boot leaves on it, and the record of the stick re-imaged on 2026-12-16:
+[USB-STICK.md](USB-STICK.md) (script: [`write-usb-windows.ps1`](write-usb-windows.ps1)).
 
 ## Open test items (unverified until a VM test / first build)
 

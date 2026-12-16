@@ -36,7 +36,7 @@ via `xorriso -boot_image any replay`. The sections below describe the 22.04 seed
 | `esxi/meta-data` | Empty (0 bytes) |
 | `python.sh` | First-boot: install `/opt/python/3.11.3`, seed `ansible` venv |
 | `ip_config.sh` | First-boot: claim first free IP in 10.10.10.61–69, rewrite netplan |
-| `2604/` | Ubuntu 26.04 seed: `user-data` (embeds `ip_config.sh`), `meta-data`, `ip_config.sh`, `check-embedded.sh`, `build-iso.sh`, `README.md` |
+| `2604/` | Ubuntu 26.04 seed: `user-data` (embeds `ip_config.sh`), `meta-data`, `ip_config.sh`, `check-embedded.sh`, `build-iso.sh`, `README.md`; `USB-STICK.md` + `write-usb-windows.ps1` (write/inspect install sticks); `examples/` (reference user-data, never fetched) |
 
 ## The one thing you must internalize: the datasource is REMOTE
 
