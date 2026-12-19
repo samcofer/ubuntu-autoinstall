@@ -1,15 +1,21 @@
 # 2604/ — Ubuntu 26.04 autoinstall seed
 
 The seed for rebuilding fleet nodes on **Ubuntu 26.04.1 LTS** (`ubuntu-26.04.1-live-server-amd64.iso`).
-The first host is `slurm-submit` (10.10.10.65), the pilot for the 26.04 rebuild. The plan is in homelab-docs
-(Ubuntu 26.04 Upgrade, the slurm-submit rebuild section).
+`slurm-submit` (10.10.10.65) was the pilot (2026-12-16). Every fleet node has been rebuilt from this seed since
+then; the last one finished 2026-12-19. The plan and the per-host rebuild records are in homelab-docs
+(Ubuntu 26.04 Upgrade and its rebuild pages).
 
 **The root of this repo is the 22.04 seed. It is frozen** so that ISOs already burned, and the 22.04 rollback
 path, keep doing exactly what they did (their GRUB points at `main/`, the repo root). Don't edit the root files
 for 26.04 work; edit `2604/`.
 
-**Status (2026-12-08): untested.** The seed validates against the subiquity `26.04.1` autoinstall schema, and
-the scripts pass `bash -n` and shellcheck. Nothing has been built or installed from it yet (see Open test items).
+**Status (2026-12-19): in use.** All five fleet nodes in the MAC table were installed from this seed between
+2026-12-16 and 2026-12-19, from one install stick holding `ubuntu-autoinstall-2604-931601d.iso` (seed pinned to
+`931601d`, the #1 merge). The [test items](#test-items-closed-2026-12-19) are closed except BIOS boot.
+
+**That ISO predates #2** (`6d6f762`, `127.0.1.1` → the real hostname on the unknown-MAC path). Known-MAC hosts
+aren't affected: their `127.0.1.1` line is right. A host that isn't in the MAC table, installed from the current
+stick, keeps `127.0.1.1 sillyserver`. Build a new ISO from a SHA that contains #2 before installing such a host.
 
 ## Files
 
@@ -66,8 +72,8 @@ If the table IP already answers ping (an address conflict), the script refuses a
    return HTTP 200 (`SKIP_REMOTE_CHECK=1` to bypass).
 2. Download `ubuntu-26.04.1-live-server-amd64.iso` from releases.ubuntu.com. The script verifies sha256
    `cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927` (SHA256SUMS, 2026-12-08).
-3. On a host with `xorriso` (not installed on the workstation; the plan is a throwaway pod on cofer-cluster, which
-   is owner-gated):
+3. On a host with `xorriso`. It isn't installed on the workstation. The `931601d` ISO was built on 2026-12-08 in a
+   throwaway `ubuntu:26.04` pod on cofer-cluster (owner-approved, pod deleted afterwards):
    ```bash
    2604/build-iso.sh <sha> ubuntu-26.04.1-live-server-amd64.iso ubuntu-autoinstall-2604-<short-sha>.iso
    ```
@@ -95,17 +101,21 @@ off one (`cidata`).
 Writing the stick from Windows, what a live boot leaves on it, and the record of the stick re-imaged on 2026-12-16:
 [USB-STICK.md](USB-STICK.md) (script: [`write-usb-windows.ps1`](write-usb-windows.ps1)).
 
-## Open test items (unverified until a VM test / first build)
+## Test items (closed 2026-12-19)
 
-- `build-iso.sh` against the real 26.04.1 ISO: that the stock first entry is `linux /casper/vmlinuz … ---` and has
-  a `set timeout=` line (both checked by the script, which fails loudly otherwise), and that the replayed ISO boots
-  under BIOS and UEFI.
-- subiquity 26.04 accepting `sizing-policy: all` at runtime. It's in the 26.04.1 reference doc, but the JSON
-  schema types `storage` as a bare `object`, so schema validation doesn't cover it.
-- The netplan filename the 26.04 installer writes. The script greps for `.71` instead of assuming a name.
-- agetty `\S{PRETTY_NAME}` / `\4` rendering on the 26.04 console.
-- `hostnamectl` + `preserve_hostname` surviving reboots. The MAC lookup on the real NIC (`eno1` on the M720q).
-- A full run in a UEFI VM (Proxmox OVMF; an unknown MAC exercises the `.66–.69` fallback) before slurm-submit.
+Evidence comes from the Proxmox VM test (2026-12-08) and from a read-only check of the five installed hosts on
+2026-12-19. The per-host detail is in homelab-docs.
+
+| Item | Result |
+|---|---|
+| `build-iso.sh` against the real 26.04.1 ISO | **Passed** (2026-12-08). The stock first entry and the `set timeout=` line were found, and the patch landed once. The `931601d` ISO (2,927,230,976 B, sha256 `ca6837e7f050d8d3d988e87598aa2608b4d36b7aa7fa861c99aeae9c6a2e913a`) keeps the stock boot records: BIOS El Torito, the EFI image, and a protective MBR + GPT. |
+| The replayed ISO boots under UEFI | **Passed**. It booted in the OVMF VM and on all five hosts, which are UEFI-only. Four of them run with **Secure Boot enabled**; the fifth has it off in firmware. |
+| The replayed ISO boots under BIOS | **Still open.** The boot records are present, but no BIOS machine has booted the ISO, and the fleet has none. |
+| subiquity honours `sizing-policy: all` | **Passed**. The root LV takes the whole VG with 0 free: 28.9 G in the VM, 235.42 G on each of the five hosts. |
+| The netplan filename the installer writes | It's **`00-installer-config.yaml`**, the same name as on 22.04. `ip_config.sh` staged it on the VM and on all five hosts, so `/etc/netplan/` holds only `01-static.yaml`. |
+| agetty `\S{PRETTY_NAME}` / `\4` | **Passed**. Both escapes are in `/etc/issue` on all five hosts. `agetty --show-issue` on a tty renders `Ubuntu 26.04.1 LTS <host> tty1` and `IP - <address>`. That was checked over `ssh -tt`, not at the physical console. |
+| MAC lookup on the real NIC; hostname surviving reboots | **Passed**. All five logged `interface=eno1` and `known MAC -> <host> <ip>` in `/root/ip_config.log`. After 4–5 boots each, the static hostname and `127.0.1.1` are still right. cloud-init is off (subiquity's marker file, plus `preserve_hostname: true`). After first boot, ansible_config's `hostname.yml` manages both. |
+| A full run in a UEFI VM before slurm-submit | **Passed 2026-12-08** in a Proxmox OVMF VM without Secure Boot keys enrolled. The unknown MAC took the `.66` fallback, and the install ran unattended in ~19 min. On the fleet hardware it takes ≈9–12 min. |
 
 ## Validation done (2026-12-08)
 
