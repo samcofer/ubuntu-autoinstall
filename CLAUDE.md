@@ -18,12 +18,14 @@ via `xorriso -boot_image any replay`. The sections below describe the 22.04 seed
 
 - **This repo** builds the OS and gets to "ansible-ready." It does **not** set the final hostname or install
   any role software.
-- **`ansible_config`** (runs from `control-node`, `/home/ansible/ansible_config`) takes over: the `hostname`
-  playbook renames `ubuntu-host-<hex>` → `control-node`/`k8s-control`/`k8s-worker1/2`/`slurm-submit`, then
+- **`ansible_config`** takes over. It runs from the workstation with `bin/ansible-driver` (since 2026-12-16; no node has a
+  checkout). On a 22.04 install its `hostname` playbook renames `ubuntu-host-<hex>` → `control-node`/`k8s-control`/
+  `k8s-worker1/2`/`slurm-submit`. The 26.04 seed sets the name from its MAC table, and `hostname.yml` keeps it. Then
   role playbooks install k3s / slurm / Posit / etc.
 - **`homelab-k8s`** is the GitOps source for what eventually runs on the k3s nodes; unrelated to provisioning.
-- The entire running fleet (Ubuntu 22.04.5 LTS, kernel 5.15.0-181) was built by this pattern. Live evidence
-  confirms it (see "Live-verified state").
+- The fleet ran 22.04.5 installs from the root seed until **2026-12-16 – 12-19**, when every node was rebuilt from the
+  26.04 `2604/` seed (Ubuntu 26.04.1, kernel 7.0.0-48; evidence in `2604/README.md`, "Test items"). "Live-verified
+  state" below is the 22.04 record, kept as history.
 
 ## File inventory
 
@@ -66,9 +68,9 @@ a fallback. Also: **installs need internet + DNS + GitHub reachability at boot**
   hardcoded `ens160` NIC, no `python.sh`, no `gh`. A VM built from it would have no Python/venv and dead DNS.
   Treat as legacy; sync it with the bare-metal file before use.
 - **Stale `/etc/issue`.** Hardcoded "Ubuntu 22.04 LTS" with the temporary `.71` IP baked in at install time.
-- **DNS mismatch on existing nodes.** HEAD (`9f89cad`, 2025-05-09) changed autoinstall DNS `.23 → .62/.63`,
-  but every live node was installed before that commit — their netplan still lists `10.10.10.23`. The
-  `.62/.63` change has never been exercised in a real rebuild.
+- **Root seed DNS never exercised.** HEAD (`9f89cad`, 2025-05-09) changed the 22.04 autoinstall DNS `.23 → .62/.63`,
+  but every 22.04 node was installed before that commit, and all of them have since been rebuilt from `2604/`. So the
+  root seed's `.62/.63` has still never run in a real install.
 
 ## Secrets (existence only — never print values)
 
@@ -104,7 +106,7 @@ picker, and the stale ESXi variant.
 - Every fact should trace to the code or verified live state. The homelab uses `10.10.10.0/24`, default route
   `.1`, AdGuard DNS `.62/.63`, and the node fleet occupies `.61–.65`.
 
-## Live-verified state (evidence the pattern works)
+## Live-verified state (22.04 installs, before the 2026-12-16 – 12-19 rebuilds)
 
 `ssh ansible@{control-node,k8s-control}`, Ubuntu 22.04.5 LTS:
 
