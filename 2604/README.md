@@ -5,9 +5,9 @@ The seed for rebuilding fleet nodes on **Ubuntu 26.04.1 LTS** (`ubuntu-26.04.1-l
 then; the last one finished 2026-12-19. The plan and the per-host rebuild records are in homelab-docs
 (Ubuntu 26.04 Upgrade and its rebuild pages).
 
-**The root of this repo is the 22.04 seed. It is frozen** so that ISOs already burned, and the 22.04 rollback
-path, keep doing exactly what they did (their GRUB points at `main/`, the repo root). Don't edit the root files
-for 26.04 work; edit `2604/`.
+**This is the repo's only seed.** The 22.04 seed that used to sit at the repo root was retired on 2026-12-21
+(owner's decision) and is archived on branch `archive/2204-seed`. Old 22.04 media point their GRUB at `main/`,
+where it no longer exists, so don't boot them. The comparison table below is kept as the record of what changed.
 
 **Status (2026-12-19): in use.** All five fleet nodes in the MAC table were installed from this seed between
 2026-12-16 and 2026-12-19, from one install stick holding `ubuntu-autoinstall-2604-931601d.iso` (seed pinned to
@@ -30,7 +30,7 @@ stick, keeps `127.0.1.1 sillyserver`. Build a new ISO from a SHA that contains #
 | `write-usb-windows.ps1` | Elevated PowerShell 7: raw-write an ISO to one verified USB disk (optional full backup first), read-back sha256 check |
 | `examples/emmc-wifi-laptop.user-data` | Reference only, never fetched: host-neutral autoinstall for an eMMC, Wi-Fi-only laptop, from a saved interactive install |
 
-## What differs from the 22.04 seed, and why
+## What differs from the retired 22.04 seed, and why
 
 | Change | 22.04 (root) | 26.04 (`2604/`) | Why |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 #cloud-config
-# Ubuntu 26.04 autoinstall seed. See 2604/README.md for what differs from the root (22.04) seed,
-# which stays frozen for rollback and for ISOs already burned. No runtime curl|bash (S-14): the
+# Ubuntu 26.04 autoinstall seed. See 2604/README.md for what differs from the retired 22.04 seed
+# (archived on branch archive/2204-seed, 2026-12-21). No runtime curl|bash (S-14): the
 # ISO pins this file by commit SHA, and the first-boot script is embedded below.
 autoinstall:
   identity:
